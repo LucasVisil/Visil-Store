@@ -69,6 +69,14 @@ export async function rotasPagamentos(app: FastifyInstance) {
           nome: primeiroNome,
           sobrenome: resto.join(' '),
           cpf: pedido.cpfCliente,
+          endereco: {
+            cep: pedido.cep,
+            logradouro: pedido.logradouro,
+            numero: pedido.numero,
+            bairro: pedido.bairro,
+            cidade: pedido.cidade,
+            uf: pedido.uf,
+          },
         },
         urlWebhook: (() => {
           const base = urlPublicaDaApi(req.headers.host);

@@ -27,6 +27,15 @@ export interface EntradaPagamento {
     nome: string;
     sobrenome?: string;
     cpf: string;
+    /** Exigido pelo boleto: sem endereço o Mercado Pago responde 500. */
+    endereco?: {
+      cep: string;
+      logradouro: string;
+      numero: string;
+      bairro: string;
+      cidade: string;
+      uf: string;
+    };
   };
   /** Ausente em desenvolvimento: sem URL pública o Mercado Pago recusa a cobrança. */
   urlWebhook?: string;
@@ -88,6 +97,19 @@ export async function criarPagamento(entrada: EntradaPagamento): Promise<SaidaPa
 
   // Só entra no corpo quando é uma URL pública de verdade.
   if (entrada.urlWebhook) corpo.notification_url = entrada.urlWebhook;
+
+  // Boleto exige endereço completo do pagador; cartão e Pix ignoram o campo.
+  const end = entrada.pagador.endereco;
+  if (end) {
+    (corpo.payer as Record<string, unknown>).address = {
+      zip_code: end.cep.replace(/\D/g, ''),
+      street_name: end.logradouro,
+      street_number: end.numero,
+      neighborhood: end.bairro,
+      city: end.cidade,
+      federal_unit: end.uf,
+    };
+  }
 
   if (entrada.tipoPagamento === 'cartao') {
     if (!entrada.token) throw new ErroHttp(400, 'Token do cartao ausente.');
