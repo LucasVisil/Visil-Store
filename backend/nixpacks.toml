@@ -1,0 +1,12 @@
+# O Railway constrói a partir da pasta backend/ (defina o Root Directory no serviço).
+[phases.setup]
+nixPkgs = ["nodejs_20", "openssl"]
+
+[phases.install]
+cmds = ["npm ci"]
+
+[phases.build]
+cmds = ["npx prisma generate", "npm run build"]
+
+[start]
+cmd = "npx prisma migrate deploy && node dist/server.js"

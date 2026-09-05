@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1512 504" width="1512" height="504" role="img" aria-label="Nova coleção masculina">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#111418"/>
+      <stop offset="55%" stop-color="#1d2530"/>
+      <stop offset="100%" stop-color="#2f3d4d"/>
+    </linearGradient>
+    <linearGradient id="brilho" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1512" height="504" fill="url(#g1)"/>
+  <g opacity="0.30" stroke="#7f8ea3" stroke-width="1">
+    <path d="M1050 0 L1330 504"/><path d="M1120 0 L1400 504"/><path d="M1190 0 L1470 504"/>
+  </g>
+  <rect width="1512" height="504" fill="url(#brilho)"/>
+  <g font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" fill="#ffffff">
+    <rect x="96" y="120" width="56" height="4" fill="#e2b64b"/>
+    <text x="96" y="176" font-size="26" letter-spacing="7" fill="#e2b64b">COLEÇÃO 2026</text>
+    <text x="96" y="272" font-size="82" font-weight="700" letter-spacing="1">Novo guarda-roupa</text>
+    <text x="96" y="348" font-size="82" font-weight="700" letter-spacing="1">masculino</text>
+    <text x="96" y="404" font-size="26" fill="#c3cddb">Jeans, camisetas e alfaiataria em até 3x sem juros</text>
+  </g>
+</svg>

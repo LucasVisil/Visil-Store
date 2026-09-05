@@ -1,0 +1,205 @@
+// Instancia única por lojista: não existe conceito de multi-tenant aqui.
+// Cada cliente da Visil recebe seu próprio banco a partir deste mesmo schema.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Categoria {
+  id       Int       @id @default(autoincrement())
+  nome     String
+  slug     String    @unique
+  ordem    Int       @default(0)
+  ativa    Boolean   @default(true)
+  produtos Produto[]
+  criadoEm DateTime  @default(now())
+}
+
+model Produto {
+  id               Int               @id @default(autoincrement())
+  nome             String
+  slug             String            @unique
+  descricao        String?           @db.Text
+  preco            Decimal           @db.Decimal(10, 2)
+  precoPromocional Decimal?          @db.Decimal(10, 2)
+  ativo            Boolean           @default(true)
+  destaque         Boolean           @default(false)
+  categoriaId      Int
+  categoria        Categoria         @relation(fields: [categoriaId], references: [id])
+  imagens          ImagemProduto[]
+  variacoes        VariacaoProduto[]
+
+  // Dimensoes e peso da embalagem, exigidos pela cotacao do Melhor Envio
+  pesoGramas    Int @default(300)
+  alturaCm      Int @default(4)
+  larguraCm     Int @default(20)
+  comprimentoCm Int @default(25)
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([categoriaId])
+  @@index([ativo])
+}
+
+model ImagemProduto {
+  id        Int     @id @default(autoincrement())
+  produtoId Int
+  produto   Produto @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+  url       String  @db.Text
+  publicId  String?
+  ordem     Int     @default(0)
+
+  @@index([produtoId])
+}
+
+model VariacaoProduto {
+  id            Int     @id @default(autoincrement())
+  produtoId     Int
+  produto       Produto @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+  tamanho       String
+  cor           String
+  corHex        String?
+  sku           String  @unique
+  estoque       Int     @default(0)
+  estoqueMinimo Int     @default(2)
+  ativo         Boolean @default(true)
+
+  itensPedido ItemPedido[]
+  reservas    ReservaEstoque[]
+
+  @@unique([produtoId, tamanho, cor])
+  @@index([produtoId])
+}
+
+// Segura o estoque enquanto o cliente conclui o pagamento.
+// O estoque disponível de uma variacao e sempre: estoque - reservas ativas não expiradas.
+model ReservaEstoque {
+  id                Int             @id @default(autoincrement())
+  variacaoProdutoId Int
+  variacao          VariacaoProduto @relation(fields: [variacaoProdutoId], references: [id], onDelete: Cascade)
+  pedidoId          Int?
+  pedido            Pedido?         @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  quantidade        Int
+  expiraEm          DateTime
+  liberada          Boolean         @default(false)
+  criadoEm          DateTime        @default(now())
+
+  @@index([variacaoProdutoId, liberada, expiraEm])
+  @@index([pedidoId])
+}
+
+model Cliente {
+  id        Int      @id @default(autoincrement())
+  nome      String
+  email     String   @unique
+  senhaHash String?
+  cpf       String?
+  telefone  String?
+  pedidos   Pedido[]
+  criadoEm  DateTime @default(now())
+}
+
+model Pedido {
+  id        Int      @id @default(autoincrement())
+  protocolo String   @unique
+  clienteId Int?
+  cliente   Cliente? @relation(fields: [clienteId], references: [id])
+
+  // Snapshot dos dados de quem comprou (compra rapida não gera cadastro)
+  nomeCliente     String
+  emailCliente    String
+  cpfCliente      String
+  telefoneCliente String
+
+  // Endereco de entrega
+  cep         String
+  logradouro  String
+  numero      String
+  complemento String?
+  bairro      String
+  cidade      String
+  uf          String  @db.VarChar(2)
+
+  status   String  @default("PENDENTE") // PENDENTE, PAGO, SEPARACAO, ENVIADO, ENTREGUE, CANCELADO
+  subtotal Decimal @db.Decimal(10, 2)
+  frete    Decimal @db.Decimal(10, 2)
+  total    Decimal @db.Decimal(10, 2)
+
+  // Frete escolhido / envio no Melhor Envio
+  freteServicoId  String?
+  freteServico    String?
+  fretePrazoDias  Int?
+  melhorEnvioId   String?
+  codigoRastreio  String?
+  urlEtiqueta     String? @db.Text
+
+  itens           ItemPedido[]
+  reservas        ReservaEstoque[]
+  pagamento       Pagamento?
+  criadoEm        DateTime     @default(now())
+  atualizadoEm    DateTime     @updatedAt
+
+  @@index([status])
+  @@index([emailCliente])
+}
+
+model ItemPedido {
+  id                Int             @id @default(autoincrement())
+  pedidoId          Int
+  pedido            Pedido          @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  variacaoProdutoId Int
+  variacao          VariacaoProduto @relation(fields: [variacaoProdutoId], references: [id])
+  quantidade        Int
+  precoUnitario     Decimal         @db.Decimal(10, 2)
+
+  @@index([pedidoId])
+}
+
+model Pagamento {
+  id           Int      @id @default(autoincrement())
+  pedidoId     Int      @unique
+  pedido       Pedido   @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  gatewayId    String
+  metodo       String // pix, boleto, cartao
+  status       String
+  qrCode       String?  @db.Text
+  qrCodeBase64 String?  @db.LongText
+  linkBoleto   String?  @db.Text
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([gatewayId])
+}
+
+model Admin {
+  id        Int    @id @default(autoincrement())
+  nome      String
+  email     String @unique
+  senhaHash String
+}
+
+model LojaConfig {
+  id            Int     @id @default(1)
+  nomeLoja      String
+  logoUrl       String?
+  corPrimaria   String  @default("#000000")
+  corSecundaria String  @default("#FFFFFF")
+  whatsapp      String?
+  instagram     String?
+  cnpj          String?
+  politicaTroca String? @db.Text
+}
+
+model Banner {
+  id        Int     @id @default(autoincrement())
+  imagemUrl String  @db.Text
+  linkUrl   String?
+  ordem     Int     @default(0)
+  ativo     Boolean @default(true)
+}

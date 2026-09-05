@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  Valores de partida. O store de configuração sobrescreve estas variáveis no boot,
+  com as cores vindas de LojaConfig — nada de marca fica fixo no CSS.
+*/
+:root {
+  --color-primary: #111111;
+  --color-secondary: #f5f5f5;
+  --color-primary-contrast: #ffffff;
+}
+
+@layer base {
+  html {
+    /* Impede o iOS de aumentar a fonte sozinho ao girar o aparelho. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    @apply font-sans;
+    /* Rodapé e barras fixas respeitam o notch e a barra de gestos. */
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /*
+    No iOS, campo com fonte menor que 16px faz o Safari dar zoom ao focar,
+    e o layout do checkout sai do lugar.
+  */
+  @media (max-width: 640px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primaria;
+  }
+
+  /* Respeita quem pediu menos animação no sistema. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .btn {
+    /* min-h-11 garante o alvo de toque de 44px recomendado em telas sensíveis. */
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primario {
+    @apply btn bg-primaria text-primaria-contraste hover:opacity-90;
+  }
+
+  .btn-secundario {
+    @apply btn border border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-50;
+  }
+
+  .campo {
+    @apply w-full rounded-lg border-neutral-300 text-sm shadow-sm focus:border-primaria focus:ring-primaria;
+  }
+
+  .rotulo {
+    @apply mb-1 block text-sm font-medium text-neutral-700;
+  }
+
+  .cartao {
+    @apply rounded-xl border border-neutral-200 bg-white p-4 sm:p-5;
+  }
+
+  .erro-campo {
+    @apply mt-1 text-xs text-red-600;
+  }
+
+  /* Tabelas largas do painel: rolam sozinhas em vez de estourar a página. */
+  .tabela-rolavel {
+    @apply -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0;
+  }
+}
