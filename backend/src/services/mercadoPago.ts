@@ -28,7 +28,8 @@ export interface EntradaPagamento {
     sobrenome?: string;
     cpf: string;
   };
-  urlWebhook: string;
+  /** Ausente em desenvolvimento: sem URL pública o Mercado Pago recusa a cobrança. */
+  urlWebhook?: string;
 }
 
 export interface SaidaPagamento {
@@ -38,6 +39,30 @@ export interface SaidaPagamento {
   qrCode: string | null;
   qrCodeBase64: string | null;
   linkBoleto: string | null;
+}
+
+/**
+ * O SDK do Mercado Pago lança um objeto com `cause: [{ code, description }]`, e nem
+ * sempre com `message` preenchida. Sem desempacotar isso o lojista só via
+ * "erro desconhecido" e ficava sem saber o que corrigir.
+ */
+function motivoDaRecusa(erro: unknown): string {
+  if (typeof erro === 'object' && erro !== null) {
+    const e = erro as { message?: string; status?: number; cause?: unknown };
+
+    const causas = Array.isArray(e.cause)
+      ? (e.cause as { code?: unknown; description?: string }[])
+          .map((c) => (c.code ? `${c.code}: ${c.description ?? ''}` : c.description))
+          .filter(Boolean)
+          .join('; ')
+      : '';
+
+    const partes = [e.message, causas].filter(Boolean);
+    if (partes.length) {
+      return partes.join(' - ') + (e.status ? ` (HTTP ${e.status})` : '');
+    }
+  }
+  return erro instanceof Error && erro.message ? erro.message : 'erro desconhecido';
 }
 
 /**
@@ -53,7 +78,6 @@ export async function criarPagamento(entrada: EntradaPagamento): Promise<SaidaPa
     description: entrada.descricao,
     payment_method_id: entrada.metodoPagamentoId,
     external_reference: entrada.protocolo,
-    notification_url: entrada.urlWebhook,
     payer: {
       email: entrada.pagador.email,
       first_name: entrada.pagador.nome,
@@ -61,6 +85,9 @@ export async function criarPagamento(entrada: EntradaPagamento): Promise<SaidaPa
       identification: { type: 'CPF', number: entrada.pagador.cpf.replace(/\D/g, '') },
     },
   };
+
+  // Só entra no corpo quando é uma URL pública de verdade.
+  if (entrada.urlWebhook) corpo.notification_url = entrada.urlWebhook;
 
   if (entrada.tipoPagamento === 'cartao') {
     if (!entrada.token) throw new ErroHttp(400, 'Token do cartao ausente.');
@@ -77,8 +104,7 @@ export async function criarPagamento(entrada: EntradaPagamento): Promise<SaidaPa
       requestOptions: { idempotencyKey: entrada.protocolo + '-' + entrada.tipoPagamento },
     });
   } catch (erro) {
-    const mensagem = erro instanceof Error ? erro.message : 'erro desconhecido';
-    throw new ErroHttp(502, 'Mercado Pago recusou o pagamento: ' + mensagem);
+    throw new ErroHttp(502, 'Mercado Pago recusou o pagamento: ' + motivoDaRecusa(erro));
   }
 
   const transacao = resposta.point_of_interaction?.transaction_data;

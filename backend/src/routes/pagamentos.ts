@@ -70,7 +70,10 @@ export async function rotasPagamentos(app: FastifyInstance) {
           sobrenome: resto.join(' '),
           cpf: pedido.cpfCliente,
         },
-        urlWebhook: `${urlPublicaDaApi(req.headers.host)}/api/webhooks/mercadopago`,
+        urlWebhook: (() => {
+          const base = urlPublicaDaApi(req.headers.host);
+          return base ? `${base}/api/webhooks/mercadopago` : undefined;
+        })(),
       });
 
       const pagamento = await prisma.pagamento.upsert({
@@ -140,11 +143,15 @@ function respostaPagamento(pagamento: {
   };
 }
 
-/** O Mercado Pago precisa de uma URL pública; em desenvolvimento use um túnel (ngrok). */
-function urlPublicaDaApi(host?: string): string {
+/**
+ * O Mercado Pago exige uma URL pública e recusa a cobrança inteira se receber
+ * uma inválida. Em desenvolvimento não há URL pública (use um túnel, tipo ngrok),
+ * então devolvemos null e a cobrança sai sem webhook — melhor que não sair.
+ */
+function urlPublicaDaApi(host?: string): string | null {
   if (env.API_PUBLIC_URL) return env.API_PUBLIC_URL.replace(/\/$/, '');
-  if (host && !host.startsWith('localhost')) return `https://${host}`;
-  return `http://localhost:${env.PORT}`;
+  if (host && !/^(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(host)) return `https://${host}`;
+  return null;
 }
 
 /**
