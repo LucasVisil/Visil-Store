@@ -11,6 +11,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "seed": "tsx prisma/seed.ts",
+    "admin:senha": "tsx prisma/definirSenhaAdmin.ts",
     "catalogo:imagens": "tsx prisma/publicarImagens.ts",
     "postinstall": "prisma generate"
   },

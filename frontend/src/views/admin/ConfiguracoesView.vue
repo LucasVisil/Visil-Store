@@ -22,6 +22,11 @@ const salvando = ref(false);
 const erro = ref('');
 const sucesso = ref('');
 
+const senha = reactive({ atual: '', nova: '', confirmacao: '' });
+const salvandoSenha = ref(false);
+const erroSenha = ref('');
+const sucessoSenha = ref('');
+
 onMounted(async () => {
   try {
     const { data } = await http.get<typeof formulario>('/admin/config');
@@ -66,6 +71,30 @@ async function salvar() {
     erro.value = mensagemDeErro(e, 'Não foi possível salvar a configuração.');
   } finally {
     salvando.value = false;
+  }
+}
+
+async function trocarSenha() {
+  erroSenha.value = '';
+  sucessoSenha.value = '';
+
+  // Conferência local: erro de digitação não precisa de ida ao servidor.
+  if (senha.nova !== senha.confirmacao) {
+    erroSenha.value = 'A nova senha e a confirmação não são iguais.';
+    return;
+  }
+
+  salvandoSenha.value = true;
+  try {
+    await http.put('/admin/senha', { senhaAtual: senha.atual, senhaNova: senha.nova });
+    senha.atual = '';
+    senha.nova = '';
+    senha.confirmacao = '';
+    sucessoSenha.value = 'Senha alterada. Use a nova no próximo acesso.';
+  } catch (e) {
+    erroSenha.value = mensagemDeErro(e, 'Não foi possível alterar a senha.');
+  } finally {
+    salvandoSenha.value = false;
   }
 }
 </script>
@@ -200,6 +229,66 @@ async function salvar() {
       <button type="submit" class="btn-primario" :disabled="salvando">
         {{ salvando ? 'Salvando...' : 'Salvar configurações' }}
       </button>
+    </form>
+
+    <!-- Formulário separado: senha é da sua conta, não da loja, e o envio é outro. -->
+    <form v-if="!carregando" class="mt-6 max-w-2xl" @submit.prevent="trocarSenha">
+      <section class="cartao">
+        <h2 class="text-sm font-semibold">Sua conta</h2>
+        <p class="mt-1 text-xs text-neutral-500">
+          Troca a senha de acesso ao painel. Você continua logado depois de salvar.
+        </p>
+
+        <p v-if="erroSenha" class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          {{ erroSenha }}
+        </p>
+        <p v-if="sucessoSenha" class="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+          {{ sucessoSenha }}
+        </p>
+
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <div class="sm:col-span-2">
+            <label class="rotulo" for="senha-atual">Senha atual</label>
+            <input
+              id="senha-atual"
+              v-model="senha.atual"
+              type="password"
+              class="campo"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+          <div>
+            <label class="rotulo" for="senha-nova">Nova senha</label>
+            <input
+              id="senha-nova"
+              v-model="senha.nova"
+              type="password"
+              class="campo"
+              autocomplete="new-password"
+              minlength="8"
+              required
+            />
+            <p class="mt-1 text-xs text-neutral-500">No mínimo 8 caracteres.</p>
+          </div>
+          <div>
+            <label class="rotulo" for="senha-confirmacao">Repita a nova senha</label>
+            <input
+              id="senha-confirmacao"
+              v-model="senha.confirmacao"
+              type="password"
+              class="campo"
+              autocomplete="new-password"
+              minlength="8"
+              required
+            />
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primario mt-4" :disabled="salvandoSenha">
+          {{ salvandoSenha ? 'Alterando...' : 'Alterar senha' }}
+        </button>
+      </section>
     </form>
   </div>
 </template>
