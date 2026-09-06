@@ -4,7 +4,7 @@ import { prisma } from '../lib/prisma.js';
 import { naoEncontrado, requisicaoInvalida } from '../lib/erros.js';
 import { paraNumero } from '../lib/dinheiro.js';
 import { criarPagamento, statusPedidoPara } from '../services/mercadoPago.js';
-import { baixarEstoqueDoPedido } from '../services/estoque.js';
+import { baixarEstoqueNaTransacao } from '../services/estoque.js';
 import { emailPagamentoConfirmado } from '../services/email.js';
 import { obterConfig } from './config.js';
 import { env } from '../env.js';
@@ -164,14 +164,31 @@ function urlPublicaDaApi(host?: string): string | null {
 
 /**
  * Marca o pedido como pago, baixa o estoque reservado e avisa o cliente.
- * Idempotente: chamada de novo pelo webhook, não duplica baixa nem e-mail.
+ *
+ * A virada PENDENTE -> PAGO é a própria trava: o UPDATE condicional é atômico, então
+ * de duas chamadas simultâneas só uma enxerga `count === 1` e segue adiante. Ler o
+ * status para só depois gravar deixava as duas passarem — e o cartão aprovado na hora
+ * faz exatamente isso acontecer, porque a resposta aqui e o webhook do mesmo pagamento
+ * chegam quase juntos. O resultado era o estoque caindo duas vezes na mesma venda.
  */
 export async function confirmarPedidoPago(pedidoId: number): Promise<void> {
-  const pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
-  if (!pedido || pedido.status !== 'PENDENTE') return;
+  const confirmado = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.pedido.updateMany({
+      where: { id: pedidoId, status: 'PENDENTE' },
+      data: { status: 'PAGO' },
+    });
+    // Perdeu a corrida, ou o pedido já não estava aguardando pagamento.
+    if (count === 0) return false;
 
-  await baixarEstoqueDoPedido(pedidoId);
-  await prisma.pedido.update({ where: { id: pedidoId }, data: { status: 'PAGO' } });
+    await baixarEstoqueNaTransacao(tx, pedidoId);
+    return true;
+  });
+
+  if (!confirmado) return;
+
+  // Fora da transação: e-mail não pode segurar o commit nem ser desfeito por ele.
+  const pedido = await prisma.pedido.findUnique({ where: { id: pedidoId } });
+  if (!pedido) return;
 
   const config = await obterConfig();
   void emailPagamentoConfirmado({

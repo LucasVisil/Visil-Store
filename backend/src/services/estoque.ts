@@ -88,26 +88,30 @@ export async function reservarParaPedido(
 
 /**
  * Pagamento confirmado: baixa o estoque de verdade e encerra as reservas do pedido.
- * Idempotente — chamada duas vezes pelo webhook, so age na primeira.
+ *
+ * Roda na transação de quem chamou, e não numa própria, porque a proteção contra
+ * baixa dupla é a virada do pedido para PAGO — as duas coisas precisam cair no mesmo
+ * commit. Ver confirmarPedidoPago em routes/pagamentos.ts.
  */
-export async function baixarEstoqueDoPedido(pedidoId: number): Promise<void> {
-  await prisma.$transaction(async (tx) => {
-    const reservas = await tx.reservaEstoque.findMany({
-      where: { pedidoId, liberada: false },
-    });
-    if (reservas.length === 0) return; // ja processado
+export async function baixarEstoqueNaTransacao(
+  tx: Prisma.TransactionClient,
+  pedidoId: number,
+): Promise<void> {
+  const reservas = await tx.reservaEstoque.findMany({
+    where: { pedidoId, liberada: false },
+  });
+  if (reservas.length === 0) return; // ja processado
 
-    for (const reserva of reservas) {
-      await tx.variacaoProduto.update({
-        where: { id: reserva.variacaoProdutoId },
-        data: { estoque: { decrement: reserva.quantidade } },
-      });
-    }
-
-    await tx.reservaEstoque.updateMany({
-      where: { pedidoId, liberada: false },
-      data: { liberada: true },
+  for (const reserva of reservas) {
+    await tx.variacaoProduto.update({
+      where: { id: reserva.variacaoProdutoId },
+      data: { estoque: { decrement: reserva.quantidade } },
     });
+  }
+
+  await tx.reservaEstoque.updateMany({
+    where: { pedidoId, liberada: false },
+    data: { liberada: true },
   });
 }
 
