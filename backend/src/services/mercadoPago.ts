@@ -146,13 +146,19 @@ export async function consultarPagamento(gatewayId: string) {
   return api.get({ id: gatewayId });
 }
 
-/** Traduz o status do Mercado Pago para o status do pedido na loja. */
+/**
+ * Traduz o status do Mercado Pago para o status do pedido na loja.
+ *
+ * `rejected` fica de fora do cancelamento de propósito: é a recusa de uma tentativa,
+ * não o fim do pedido. O cliente ainda pode pagar de outro jeito enquanto a reserva
+ * do carrinho estiver de pé — e é isso que a retentativa em routes/pagamentos.ts espera.
+ * Se ele desistir, o job de reservas expiradas cancela o pedido.
+ */
 export function statusPedidoPara(statusMp: string): 'PAGO' | 'PENDENTE' | 'CANCELADO' {
   switch (statusMp) {
     case 'approved':
     case 'authorized':
       return 'PAGO';
-    case 'rejected':
     case 'cancelled':
     case 'refunded':
     case 'charged_back':
