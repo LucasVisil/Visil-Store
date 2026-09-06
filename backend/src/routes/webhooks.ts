@@ -67,7 +67,21 @@ export async function rotasWebhooks(app: FastifyInstance) {
     }
 
     // Nunca confiamos no status que veio na notificação: consultamos a API.
-    const pagamentoMp = await consultarPagamento(String(idPagamento));
+    let pagamentoMp;
+    try {
+      pagamentoMp = await consultarPagamento(String(idPagamento));
+    } catch (erro) {
+      const status = (erro as { status?: number })?.status;
+      // 404: pagamento de outro ambiente ou teste do painel. Reenviar não resolve,
+      // então encerramos com 200 para não virar fila eterna de retentativas.
+      if (status === 404) {
+        req.log.warn({ idPagamento }, 'Webhook para pagamento inexistente no Mercado Pago');
+        return reply.status(200).send({ ignorado: true });
+      }
+      // Qualquer outra falha pode ser instabilidade: devolvemos erro de propósito,
+      // porque aí a retentativa do Mercado Pago é justamente o que queremos.
+      throw erro;
+    }
     const statusMp = pagamentoMp.status ?? 'pending';
     const protocolo = pagamentoMp.external_reference;
 
