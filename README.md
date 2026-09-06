@@ -46,7 +46,7 @@ nem painel central agregando lojas.
 │       ├── router/              rotas públicas e do painel, com guardas
 │       ├── stores/              config (tema), carrinho, autenticação
 │       └── views/               telas da loja e de `views/admin/` do painel
-└── .github/workflows/deploy.yml CI/CD
+└── .github/workflows/deploy.yml verificação de tipos e build (não publica)
 ```
 
 ---
@@ -202,13 +202,15 @@ railway run --service <nome-do-servico> npm run seed
   senão o CORS bloqueia a loja em produção.
 - HTTPS é emitido automaticamente pelo Netlify (Let's Encrypt).
 
-### CI/CD
+### Integração contínua
 
-`.github/workflows/deploy.yml` valida tipos e build em todo push e PR, e publica as duas pontas
-quando o push é em `main`. Configure no repositório:
+`.github/workflows/deploy.yml` valida tipos e build das duas pontas em todo push e PR.
+Ele **não publica**: quem publica são as integrações do Railway e do Netlify com o
+repositório, que disparam sozinhas a cada push em `main`. O Netlify tem `frontend`
+como base directory, então cancela o build quando o commit não toca nessa pasta —
+um deploy "Canceled" logo depois de um commit só de backend é o esperado, não falha.
 
-- **Secrets:** `RAILWAY_TOKEN`, `NETLIFY_AUTH_TOKEN`, `NETLIFY_SITE_ID`
-- **Variables:** `RAILWAY_SERVICE`, `VITE_API_URL`
+Única configuração no repositório: a variable `VITE_API_URL`, usada no build do frontend.
 
 ---
 

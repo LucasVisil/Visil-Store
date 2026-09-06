@@ -1,6 +1,11 @@
-name: Deploy
+name: Verificação
 
-# Push em `main` publica as duas pontas. Pull requests apenas validam.
+# Só valida: tipos e build das duas pontas, em todo push e PR.
+#
+# A publicação não passa por aqui. Railway e Netlify estão ligados direto ao
+# repositório e publicam sozinhos a cada push em `main` — os jobs de deploy que
+# existiam neste arquivo eram um segundo caminho, sempre vermelho por falta de
+# credencial, e duplicavam o que as integrações já faziam.
 on:
   push:
     branches: [main]
@@ -42,48 +47,3 @@ jobs:
         run: npm run build
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
-
-      - name: Guardar build do frontend
-        uses: actions/upload-artifact@v4
-        with:
-          name: frontend-dist
-          path: frontend/dist
-          retention-days: 1
-
-  deploy-backend:
-    name: Backend no Railway
-    needs: verificar
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Publicar no Railway
-        run: |
-          npm install -g @railway/cli
-          railway up --service "${{ vars.RAILWAY_SERVICE }}" --detach
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-
-  deploy-frontend:
-    name: Frontend no Netlify
-    needs: verificar
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: frontend-dist
-          path: dist
-
-      - name: Publicar no Netlify
-        run: |
-          npm install -g netlify-cli
-          netlify deploy --prod --dir=dist --site "$NETLIFY_SITE_ID"
-        env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
