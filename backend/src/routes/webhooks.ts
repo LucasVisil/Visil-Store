@@ -1,10 +1,14 @@
 import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { Pedido } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { env } from '../env.js';
-import { consultarPagamento, statusPedidoPara } from '../services/mercadoPago.js';
+import { consultarPagamento, motivoDaReversao, statusPedidoPara } from '../services/mercadoPago.js';
 import { liberarReservasDoPedido } from '../services/estoque.js';
+import { emailPagamentoRevertido } from '../services/email.js';
+import { paraNumero } from '../lib/dinheiro.js';
 import { confirmarPedidoPago } from './pagamentos.js';
+import { obterConfig } from './config.js';
 
 /**
  * Confere a assinatura `x-signature` do Mercado Pago.
@@ -110,6 +114,9 @@ export async function rotasWebhooks(app: FastifyInstance) {
       return reply.status(200).send({ ignorado: true });
     }
 
+    // Guardado antes do upsert: distingue mudança real de reenvio da mesma notificação.
+    const statusAnterior = pedido.pagamento?.status;
+
     await prisma.pagamento.upsert({
       where: { pedidoId: pedido.id },
       create: {
@@ -128,9 +135,62 @@ export async function rotasWebhooks(app: FastifyInstance) {
     } else if (novoStatus === 'CANCELADO' && pedido.status === 'PENDENTE') {
       await liberarReservasDoPedido(pedido.id);
       await prisma.pedido.update({ where: { id: pedido.id }, data: { status: 'CANCELADO' } });
+    } else if (
+      novoStatus === 'CANCELADO' &&
+      pedido.status !== 'CANCELADO' &&
+      statusAnterior !== statusMp
+    ) {
+      // O dinheiro voltou depois de o pedido já ter sido confirmado. Não mexemos no
+      // status nem devolvemos estoque: a mercadoria pode já ter saído, e essa decisão
+      // é do lojista. O que não pode é ele não ficar sabendo — antes disto, um estorno
+      // passava calado e o pedido seguia na fila de despacho como pago.
+      //
+      // A comparação com o status anterior evita repetir o aviso a cada reenvio da
+      // mesma notificação.
+      req.log.error(
+        { protocolo: pedido.protocolo, statusMp, statusPedido: pedido.status },
+        'Pagamento revertido depois do pedido confirmado',
+      );
+      await avisarLojistaPagamentoRevertido(req, pedido, statusMp);
     }
 
     req.log.info({ protocolo: pedido.protocolo, statusMp }, 'Webhook processado');
     return reply.status(200).send({ ok: true });
   });
+}
+
+/**
+ * Manda o aviso para os administradores cadastrados. A loja não guarda um e-mail de
+ * contato próprio, e quem tem acesso ao painel é exatamente quem precisa decidir o
+ * que fazer com o pedido — então essa é a caixa certa.
+ */
+async function avisarLojistaPagamentoRevertido(
+  req: FastifyRequest,
+  pedido: Pedido,
+  statusMp: string,
+): Promise<void> {
+  const [config, admins] = await Promise.all([
+    obterConfig(),
+    prisma.admin.findMany({ select: { email: true } }),
+  ]);
+
+  if (admins.length === 0) {
+    req.log.error({ protocolo: pedido.protocolo }, 'Sem admin cadastrado para avisar do estorno');
+    return;
+  }
+
+  await Promise.all(
+    admins.map((admin) =>
+      emailPagamentoRevertido({
+        para: admin.email,
+        pedidoId: pedido.id,
+        protocolo: pedido.protocolo,
+        motivo: motivoDaReversao(statusMp),
+        statusPedido: pedido.status,
+        total: paraNumero(pedido.total),
+        nomeCliente: pedido.nomeCliente,
+        nomeLoja: config.nomeLoja,
+      }),
+    ),
+  );
 }

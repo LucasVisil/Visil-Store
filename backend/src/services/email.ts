@@ -78,6 +78,38 @@ export function emailPagamentoConfirmado(dados: {
   });
 }
 
+/**
+ * Aviso para quem opera a loja, não para o cliente: o dinheiro de um pedido que já
+ * estava confirmado voltou (estorno ou chargeback). O pedido não muda de status
+ * sozinho — a mercadoria pode já ter saído, e cancelar não a traz de volta.
+ */
+export function emailPagamentoRevertido(dados: {
+  para: string;
+  pedidoId: number;
+  protocolo: string;
+  motivo: string;
+  statusPedido: string;
+  total: number;
+  nomeCliente: string;
+  nomeLoja: string;
+}) {
+  return enviar({
+    para: dados.para,
+    assunto: `Atenção: pagamento ${dados.motivo} — pedido ${dados.protocolo}`,
+    html: `
+      <p>O pagamento do pedido <strong>${dados.protocolo}</strong>, na ${dados.nomeLoja},
+         foi <strong>${dados.motivo}</strong> no Mercado Pago.</p>
+      <p><strong>Cliente:</strong> ${dados.nomeCliente}<br/>
+         <strong>Total:</strong> ${moeda(dados.total)}<br/>
+         <strong>Status do pedido na loja:</strong> ${dados.statusPedido}</p>
+      <p>O status não foi alterado automaticamente, e o estoque não foi devolvido:
+         se a mercadoria já saiu, cancelar o pedido no sistema não a traz de volta.
+         Confira o caso e decida o que fazer.</p>
+      <p><a href="${env.FRONTEND_URL}/admin/pedidos/${dados.pedidoId}">Abrir o pedido no painel</a></p>
+    `,
+  });
+}
+
 export function emailPedidoEnviado(dados: {
   para: string;
   nome: string;

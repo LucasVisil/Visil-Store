@@ -154,6 +154,20 @@ export async function consultarPagamento(gatewayId: string) {
  * do carrinho estiver de pé — e é isso que a retentativa em routes/pagamentos.ts espera.
  * Se ele desistir, o job de reservas expiradas cancela o pedido.
  */
+/** Como o lojista lê, no aviso de pagamento revertido, o status que veio do gateway. */
+export function motivoDaReversao(statusMp: string): string {
+  switch (statusMp) {
+    case 'refunded':
+      return 'estornado';
+    case 'charged_back':
+      return 'contestado pelo cliente (chargeback)';
+    case 'cancelled':
+      return 'cancelado';
+    default:
+      return statusMp;
+  }
+}
+
 export function statusPedidoPara(statusMp: string): 'PAGO' | 'PENDENTE' | 'CANCELADO' {
   switch (statusMp) {
     case 'approved':
