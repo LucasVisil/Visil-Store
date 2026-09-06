@@ -97,6 +97,19 @@ export async function rotasWebhooks(app: FastifyInstance) {
       return reply.status(200).send({ ignorado: true });
     }
 
+    // O pedido guarda um pagamento só, o da tentativa vigente. Como o Mercado Pago
+    // entrega notificações fora de ordem e reenvia as antigas, uma notificação de
+    // tentativa anterior (cartão recusado antes do Pix, por exemplo) sobrescreveria
+    // a cobrança em aberto pela que já morreu. Nada a fazer: reenviar não muda isso,
+    // então encerramos com 200.
+    if (pedido.pagamento && pedido.pagamento.gatewayId !== String(idPagamento)) {
+      req.log.info(
+        { idPagamento, vigente: pedido.pagamento.gatewayId, protocolo: pedido.protocolo },
+        'Webhook de tentativa de pagamento anterior, ignorado',
+      );
+      return reply.status(200).send({ ignorado: true });
+    }
+
     await prisma.pagamento.upsert({
       where: { pedidoId: pedido.id },
       create: {
