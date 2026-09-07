@@ -7,11 +7,12 @@ import { paraNumero } from '../lib/dinheiro.js';
 import { disponivelPorVariacao } from '../services/estoque.js';
 import { removerImagem } from '../services/cloudinary.js';
 import { urlImagem } from '../lib/urlImagem.js';
+import { booleanoOpcionalDaQuery } from '../lib/zodQuery.js';
 
 const filtros = z.object({
   categoria: z.string().optional(),
   busca: z.string().optional(),
-  destaque: z.coerce.boolean().optional(),
+  destaque: booleanoOpcionalDaQuery,
   pagina: z.coerce.number().int().min(1).default(1),
   porPagina: z.coerce.number().int().min(1).max(60).default(24),
 });
