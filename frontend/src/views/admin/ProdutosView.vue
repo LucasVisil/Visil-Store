@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue';
 import { http, mensagemDeErro } from '@/api/http';
 import { moeda } from '@/composables/useFormato';
+import PlanilhaProdutos from '@/components/PlanilhaProdutos.vue';
 
 interface LinhaProduto {
   id: number;
@@ -80,6 +81,8 @@ onMounted(carregar);
       <input v-model="busca" class="campo" placeholder="Buscar por nome" type="search" />
       <button type="submit" class="btn-secundario">Buscar</button>
     </form>
+
+    <PlanilhaProdutos @importado="carregar" />
 
     <p v-if="erro" class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ erro }}</p>
     <p v-if="aviso" class="mt-4 rounded-lg bg-sky-50 p-3 text-sm text-sky-800">{{ aviso }}</p>

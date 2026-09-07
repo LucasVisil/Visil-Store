@@ -1,5 +1,6 @@
 import Fastify, { type FastifyError } from 'fastify';
 import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import { ZodError } from 'zod';
 import { env } from './env.js';
@@ -16,6 +17,7 @@ import { rotasFrete } from './routes/frete.js';
 import { rotasPedidos } from './routes/pedidos.js';
 import { rotasPagamentos } from './routes/pagamentos.js';
 import { rotasWebhooks } from './routes/webhooks.js';
+import { rotasPlanilhaProdutos } from './routes/planilhaProdutos.js';
 import { rotasClientes } from './routes/clientes.js';
 import { rotasAdminAuth } from './routes/adminAuth.js';
 import { rotasUploads } from './routes/uploads.js';
@@ -69,6 +71,10 @@ export async function criarApp() {
     allowList: (req) => req.url.startsWith('/api/webhooks/'),
   });
 
+  // Só a planilha de produtos sobe arquivo pelo backend; imagem continua indo
+  // direto para o Cloudinary, sem passar por aqui.
+  await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+
   await app.register(authPlugin);
 
   app.setErrorHandler((erro: FastifyError, req, reply) => {
@@ -102,6 +108,7 @@ export async function criarApp() {
       await api.register(rotasConfig);
       await api.register(rotasCategorias);
       await api.register(rotasProdutos);
+      await api.register(rotasPlanilhaProdutos);
       await api.register(rotasBanners);
       await api.register(rotasDashboard);
       await api.register(rotasFrete);
