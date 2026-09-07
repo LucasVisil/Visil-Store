@@ -11,7 +11,7 @@ Mudou uma regra descrita na documentação? **Atualize o tópico correspondente 
 commit**, sem perguntar. Vale para reserva de estoque, webhook do Mercado Pago,
 confirmação de pagamento, importação por planilha, integrações e variáveis de ambiente.
 Se a mudança for uma regra que uma loja nova deveria já nascer com ela, atualize também
-o prompt do tópico 13.
+o prompt do tópico 14.
 
 Documento errado é pior que documento ausente: leva à decisão errada com confiança.
 

@@ -4,7 +4,7 @@ Documento de referência da plataforma: o que ela faz, como é construída, o qu
 integração exige e como colocá-la no ar. O último tópico é um **prompt pronto** para
 gerar uma loja semelhante para outro cliente, do zero.
 
-Atualizado em 06/09/2026.
+Atualizado em 07/09/2026.
 
 ---
 
@@ -487,7 +487,63 @@ POST   /admin/uploads/assinatura
 
 ---
 
-## 13. Prompt para criar uma loja semelhante para outro cliente
+## 13. Pendências de produção desta instância
+
+Diferente do tópico anterior, que descreve o que o sistema não faz por decisão de
+escopo, estas são coisas que **deveriam estar funcionando e não estão**. Nenhuma
+aparece quebrada em painel nenhum: a loja sobe, os pedidos entram, e a falha é
+silenciosa. Situação em 07/09/2026.
+
+### Nenhum e-mail transacional está sendo enviado
+
+`EMAIL_API_KEY` e `EMAIL_REMETENTE` não existem no serviço do Railway, e sem a chave o
+`services/email.ts` vira um no-op logado. Na prática: o cliente não recebe "pedido
+recebido", "pagamento confirmado" nem "pedido enviado" com o rastreio, e o **aviso de
+estorno não chega ao lojista**.
+
+Está **bloqueado por falta de domínio próprio**. A loja ainda responde em
+`visil-store.netlify.app`, e o Resend — como qualquer serviço de e-mail transacional —
+só envia de domínio comprovado por DNS. Um endereço `@gmail.com` não serve como
+remetente. O remetente de sandbox `onboarding@resend.dev` funciona sem verificação, mas
+só entrega para o e-mail dono da conta, o que resolveria o aviso ao lojista e não os
+e-mails aos clientes.
+
+Quando o domínio for registrado, três coisas destravam no mesmo movimento: o remetente
+verificado no Resend, o domínio próprio no Netlify e o `FRONTEND_URL` no Railway.
+
+**Enquanto isso:** acompanhar os pedidos pelo painel e avisar o cliente por WhatsApp. O
+comprador depende só da tela de confirmação e da página de rastreio.
+
+### A assinatura do webhook não é verificada
+
+`MP_WEBHOOK_SECRET` não existe no Railway, e `env.ts` lhe dá `default('')` — o que faz o
+webhook pular a conferência de `x-signature`. Qualquer um que descubra a URL pode postar
+nela.
+
+O dano é contido de propósito: o status nunca vem do corpo da notificação, sempre da
+consulta autenticada à API do Mercado Pago. Um post forjado só faz o servidor reconsultar
+um pagamento que já é da loja — vira ruído, não pedido pago sem dinheiro. Ainda assim é
+porta aberta, e fechá-la é adicionar uma variável.
+
+**Cuidado ao resolver:** o segredo precisa ser o do **mesmo ambiente** das credenciais em
+uso. Um segredo de teste com credenciais de produção rejeita toda notificação real com
+401, e os pedidos param de ser confirmados. É melhor não ter a variável do que ter a
+errada.
+
+### O Pix nunca foi testado de ponta a ponta
+
+A criação da cobrança está verificada — QR e copia-e-cola são gerados, o pedido nasce
+com reserva de estoque, e o webhook processa a notificação. O que nunca rodou é o trecho
+final: Pix pago virando pedido `PAGO`.
+
+Não é possível fechar isso em sandbox: o QR de teste não é pagável, e o simulador de
+notificações do painel não resolve, porque o webhook reconsulta a API — que continuaria
+respondendo `pending`. Isso é a proteção funcionando como projetada; o preço é que a
+prova final exige **uma cobrança real de valor baixo em produção**.
+
+---
+
+## 14. Prompt para criar uma loja semelhante para outro cliente
 
 O texto abaixo é para ser colado inteiro em um agente de codificação, em um diretório
 vazio. Substitua os campos entre `<>` antes de enviar. Ele descreve o sistema completo,
